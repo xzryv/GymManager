@@ -74,7 +74,7 @@ class LoginTests(unittest.TestCase):
             self.submit("pracownik", "Zażółć-123!")
             notebooks = [widget for widget in self.root.winfo_children() if isinstance(widget, app.ttk.Notebook)]
             self.assertEqual(len(notebooks), 1)
-            self.assertEqual(len(notebooks[0].tabs()), 5)
+            self.assertIn("Konta klientów", [notebooks[0].tab(tab, "text") for tab in notebooks[0].tabs()])
             logout = next(widget for widget in self.root.winfo_children() if isinstance(widget, app.ttk.Button) and widget.cget("text") == "Wyloguj")
             logout.invoke()
             self.assert_login_visible()
@@ -128,7 +128,8 @@ class LoginTests(unittest.TestCase):
         self.assertTrue(app.authenticate("pracownik", "Zażółć-123!"))
         self.assertTrue(app.authenticate("drugi", "drugie hasło"))
         self.submit("drugi", "drugie hasło")
-        self.assertEqual(self.root.title(), "GymManager - system siłowni")
+        self.assertEqual(self.root.title(), "GymManager - panel klienta")
+        self.assertFalse(any(isinstance(widget, app.ttk.Notebook) for widget in self.root.winfo_children()))
 
     def test_duplicate_registration_preserves_existing_password(self):
         self.create_account()
@@ -140,18 +141,15 @@ class LoginTests(unittest.TestCase):
         self.assertTrue(app.authenticate("pracownik", "Zażółć-123!"))
         self.assertFalse(app.authenticate("pracownik", "inne hasło"))
 
-    def test_admin_access_without_account_and_logout(self):
-        for existing_account in (False, True):
-            if existing_account:
-                self.create_account()
-            self.find_button("Wejdź jako administrator (bez logowania)").invoke()
-            self.assertEqual(self.root.title(), "GymManager - administrator")
-            notebook = next(widget for widget in self.root.winfo_children() if isinstance(widget, app.ttk.Notebook))
-            self.assertEqual(len(notebook.tabs()), 5)
-            self.find_button("Wyloguj").invoke()
-            self.assert_login_visible()
-            self.assertEqual(app.has_users(), existing_account)
-            self.assertEqual(self.screen.password.get(), "")
+    def test_admin_access_requires_login_and_logout_returns_to_login(self):
+        self.assertFalse(hasattr(self.screen, "open_admin"))
+        self.assert_login_visible()
+        self.create_account()
+        self.submit("pracownik", "Zażółć-123!")
+        self.assertEqual(self.root.title(), "GymManager - system siłowni")
+        self.find_button("Wyloguj").invoke()
+        self.assert_login_visible()
+        self.assertEqual(self.screen.password.get(), "")
 
 
 if __name__ == "__main__":
