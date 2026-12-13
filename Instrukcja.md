@@ -35,7 +35,15 @@ Administrator przypisuje konta w zakładce **Konta klientów**:
 
 Konto bez przypisania pokazuje prośbę o kontakt z administratorem i nie udostępnia danych innych osób. Przy aktualizacji starszej bazy najstarsze konto otrzymuje rolę administratora, a pozostałe rolę klienta. Dotychczasowe hasła i dane zostają zachowane.
 
-## Korzystanie z programu
+## Raporty administratora — US-08
+
+Po zalogowaniu kontem administratora otwórz zakładkę **Raporty**. Zawiera ona liczbę wszystkich zarejestrowanych klientów, aktywnych karnetów i wygasłych karnetów. Liczba klientów dotyczy rekordów w zakładce **Klienci**, niezależnie od posiadania konta do logowania.
+
+Karnet jest aktywny od daty rozpoczęcia do daty wygaśnięcia włącznie. Wygasły karnet ma datę końca wcześniejszą niż dzisiaj. Karnety zaplanowane na przyszłość nie są zaliczane do tych dwóch grup.
+
+Raport pobiera dane przy otwarciu zakładki, po zmianach klientów i karnetów oraz po wybraniu **Odśwież raport**. Obok przycisku widoczny jest czas ostatniej aktualizacji. Raporty nie są dostępne w panelu klienta.
+
+## Zarządzanie siłownią
 
 Poniższe zakładki są dostępne po zalogowaniu kontem administratora.
 

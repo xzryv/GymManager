@@ -148,7 +148,11 @@ Każda osoba pracuje na osobnym branchu. Zmiany są zapisywane w commitach i zg�
 
 Obecna wersja jest prostym programem do lokalnego użytku. Obsługuje lokalne logowanie, rejestrację kont oraz oddzielne panele klienta i administratora. Hasło jest przechowywane jako skrót PBKDF2-SHA256 z losową solą. Nie ma synchronizacji między komputerami, płatności ani automatycznych przypomnień. Nie obsługuje też równoczesnej pracy wielu stanowisk na jednej wspólnej bazie.
 
-W kolejnych wersjach można dodać wyszukiwanie, usuwanie lub edycję karnetów i trenerów, wygodniejsze wybieranie trenera i zajęć z listy, raporty oraz kopię zapasową wykonywaną z poziomu programu.
+W kolejnych wersjach można dodać wyszukiwanie, usuwanie lub edycję karnetów, rozszerzone raporty oraz kopię zapasową wykonywaną z poziomu programu.
+
+## Raporty (US-08)
+
+Zakładka **Raporty** w panelu administratora pokazuje liczbę klientów, aktywnych karnetów i wygasłych karnetów. Dane są pobierane z SQLite przy wejściu w zakładkę, po zmianach klientów i karnetów oraz przyciskiem **Odśwież raport**. Karnety zaplanowane na przyszłość nie zwiększają liczby aktywnych ani wygasłych karnetów.
 
 ## Pliki projektu
 

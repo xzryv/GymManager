@@ -144,6 +144,20 @@ def authenticate(login, password):
     return hmac.compare_digest(password_hash, user[1])
 
 
+def get_report_data():
+    db = connect_db()
+    try:
+        return db.execute("""
+            SELECT
+                (SELECT COUNT(*) FROM customers),
+                (SELECT COUNT(*) FROM memberships WHERE start_date <= date('now') AND end_date >= date('now')),
+                (SELECT COUNT(*) FROM memberships WHERE end_date < date('now') AND start_date <= date('now')),
+                datetime('now', 'localtime')
+        """).fetchone()
+    finally:
+        db.close()
+
+
 class GymManager:
     def __init__(self, root, on_logout):
         self.root = root
@@ -159,7 +173,58 @@ class GymManager:
         self.make_classes()
         self.make_bookings()
         self.make_accounts()
+        self.make_reports()
+        self.tabs.bind("<<NotebookTabChanged>>", self.on_tab_changed)
         self.refresh_all()
+
+    def make_reports(self):
+        self.report_tab = tk.Frame(self.tabs, background="#f1f5f9", padx=22, pady=18)
+        self.tabs.add(self.report_tab, text="Raporty")
+        tk.Label(self.report_tab, text="Raporty siłowni", font=("Segoe UI", 22, "bold"), background="#f1f5f9", foreground="#172b4d").pack(anchor="w")
+        tk.Label(self.report_tab, text="Podstawowe informacje o klientach i karnetach.", font=("Segoe UI", 10), background="#f1f5f9", foreground="#64748b").pack(anchor="w", pady=(6, 24))
+        cards = tk.Frame(self.report_tab, background="#f1f5f9")
+        cards.pack(fill="x")
+        self.report_customers = tk.StringVar(master=self.root, value="—")
+        self.report_active = tk.StringVar(master=self.root, value="—")
+        self.report_expired = tk.StringVar(master=self.root, value="—")
+        for column, (title, value, color, detail) in enumerate((
+            ("Zarejestrowani klienci", self.report_customers, "#2563eb", "Wszyscy klienci w systemie"),
+            ("Aktywne karnety", self.report_active, "#15803d", "Ważne w dzisiejszym dniu"),
+            ("Wygasłe karnety", self.report_expired, "#b91c1c", "Zakończone przed dzisiaj"),
+        )):
+            card = tk.Frame(cards, background="white", padx=16, pady=20, highlightbackground="#dce3ed", highlightthickness=1)
+            card.grid(row=0, column=column, sticky="nsew", padx=(0, 12) if column < 2 else 0)
+            cards.columnconfigure(column, weight=1, uniform="report_cards")
+            tk.Label(card, text=title, font=("Segoe UI", 11, "bold"), background="white", foreground="#334155").pack(anchor="w")
+            tk.Label(card, textvariable=value, font=("Segoe UI", 38, "bold"), background="white", foreground=color).pack(anchor="w", pady=12)
+            tk.Label(card, text=detail, font=("Segoe UI", 9), background="white", foreground="#64748b").pack(anchor="w")
+        actions = tk.Frame(self.report_tab, background="#f1f5f9")
+        actions.pack(fill="x", pady=(24, 12))
+        ttk.Button(actions, text="Odśwież raport", command=self.refresh_reports).pack(side="left")
+        self.report_updated = tk.StringVar(master=self.root)
+        tk.Label(actions, textvariable=self.report_updated, font=("Segoe UI", 10), background="#f1f5f9", foreground="#64748b").pack(side="left", padx=16)
+        self.report_notice = tk.StringVar(master=self.root)
+        tk.Label(self.report_tab, textvariable=self.report_notice, font=("Segoe UI", 10), background="#f1f5f9", foreground="#b91c1c", wraplength=760, justify="left").pack(anchor="w")
+        tk.Label(self.report_tab, text="Klienci są liczeni niezależnie od posiadania konta do logowania.\nKarnet jest aktywny od daty rozpoczęcia do daty wygaśnięcia włącznie.\nKarnety zaplanowane na przyszłość nie są liczone jako aktywne ani wygasłe.", font=("Segoe UI", 10), background="#f1f5f9", foreground="#64748b", justify="left", wraplength=760).pack(anchor="w", pady=(16, 0))
+
+    def on_tab_changed(self, event):
+        if self.tabs.select() == str(self.report_tab):
+            self.refresh_reports()
+
+    def refresh_reports(self):
+        try:
+            customers, active, expired, updated = get_report_data()
+        except sqlite3.Error:
+            for value in (self.report_customers, self.report_active, self.report_expired):
+                value.set("—")
+            self.report_updated.set("")
+            self.report_notice.set("Nie udało się odczytać raportu. Sprawdź dostęp do bazy i wybierz Odśwież raport.")
+            return
+        self.report_customers.set(str(customers))
+        self.report_active.set(str(active))
+        self.report_expired.set(str(expired))
+        self.report_updated.set(f"Ostatnia aktualizacja: {updated}")
+        self.report_notice.set("")
 
     def make_accounts(self):
         tab = ttk.Frame(self.tabs, padding=22)
@@ -561,6 +626,7 @@ class GymManager:
             self.class_trainer.set("")
         self.customer_box["values"] = [f"{row[0]} - {row[1]}" for row in customers]
         self.refresh_accounts()
+        self.refresh_reports()
 
     def add_customer(self):
         name = self.customer_name.get().strip()
