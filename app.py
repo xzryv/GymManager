@@ -7,6 +7,7 @@ from pathlib import Path
 from tkinter import ttk, messagebox
 from datetime import date, time
 from customer_memberships import get_customers, add_customer, edit_customer, delete_customer, get_memberships, add_membership
+from client_portal import ClientPortal
 
 DB = Path(__file__).with_name("gymmanager.db")
 
@@ -24,7 +25,9 @@ def create_tables():
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         login TEXT NOT NULL UNIQUE,
         password_salt BLOB NOT NULL,
-        password_hash BLOB NOT NULL
+        password_hash BLOB NOT NULL,
+        role TEXT NOT NULL DEFAULT 'client',
+        customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL
     );
     CREATE TABLE IF NOT EXISTS customers (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -63,6 +66,12 @@ def create_tables():
         FOREIGN KEY(class_id) REFERENCES classes(id) ON DELETE CASCADE
     );
     """)
+    columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
+    if "role" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'client'")
+        db.execute("UPDATE users SET role = 'admin' WHERE id = (SELECT MIN(id) FROM users)")
+    if "customer_id" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL")
     db.commit()
     db.close()
 
@@ -90,7 +99,8 @@ def create_account(login, password, first_only=False):
         db.execute("BEGIN IMMEDIATE")
         if first_only and db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             raise ValueError("Pierwsze konto już istnieje. Zaloguj się.")
-        db.execute("INSERT INTO users (login, password_salt, password_hash) VALUES (?, ?, ?)", (login, salt, password_hash))
+        role = "client" if db.execute("SELECT 1 FROM users LIMIT 1").fetchone() else "admin"
+        db.execute("INSERT INTO users (login, password_salt, password_hash, role) VALUES (?, ?, ?, ?)", (login, salt, password_hash, role))
         db.commit()
     except sqlite3.IntegrityError:
         raise ValueError("Ten login jest już zajęty. Wybierz inny.") from None
@@ -126,7 +136,65 @@ class GymManager:
         self.make_trainers()
         self.make_classes()
         self.make_bookings()
+        self.make_accounts()
         self.refresh_all()
+
+    def make_accounts(self):
+        tab = ttk.Frame(self.tabs, padding=22)
+        self.tabs.add(tab, text="Konta klientów")
+        ttk.Label(tab, text="Powiązanie konta z klientem", font=("Segoe UI", 20, "bold")).pack(anchor="w")
+        ttk.Label(tab, text="Przypisz konto, aby klient widział wyłącznie swój karnet i swoje zapisy.", wraplength=700).pack(anchor="w", pady=(8, 24))
+        self.account_choice = tk.StringVar(master=self.root)
+        self.account_customer = tk.StringVar(master=self.root)
+        self.account_notice = tk.StringVar(master=self.root)
+        ttk.Label(tab, text="Konto klienta").pack(anchor="w")
+        self.account_box = ttk.Combobox(tab, textvariable=self.account_choice, state="readonly", width=55)
+        self.account_box.pack(anchor="w", pady=(6, 16))
+        self.account_box.bind("<<ComboboxSelected>>", self.select_account)
+        ttk.Label(tab, text="Klient").pack(anchor="w")
+        self.account_customer_box = ttk.Combobox(tab, textvariable=self.account_customer, state="readonly", width=55)
+        self.account_customer_box.pack(anchor="w", pady=(6, 16))
+        ttk.Button(tab, text="Zapisz powiązanie", command=self.save_account_customer).pack(anchor="w")
+        ttk.Button(tab, text="Odśwież konta", command=self.refresh_accounts).pack(anchor="w", pady=(12, 0))
+        ttk.Label(tab, textvariable=self.account_notice, wraplength=700).pack(anchor="w", pady=16)
+
+    def refresh_accounts(self):
+        db = connect_db()
+        try:
+            accounts = db.execute("SELECT id, login, customer_id FROM users WHERE role = 'client' ORDER BY login").fetchall()
+            customers = db.execute("SELECT id, name FROM customers ORDER BY name").fetchall()
+        finally:
+            db.close()
+        self.accounts = {f"{row[0]} - {row[1]}": (row[0], row[2]) for row in accounts}
+        self.account_customers = {"Brak powiązania": None}
+        self.account_customers.update({f"{row[0]} - {row[1]}": row[0] for row in customers})
+        self.account_box["values"] = list(self.accounts)
+        self.account_customer_box["values"] = list(self.account_customers)
+        if self.account_choice.get() not in self.accounts:
+            self.account_choice.set("")
+        self.select_account()
+
+    def select_account(self, event=None):
+        account = self.accounts.get(self.account_choice.get())
+        customer_id = account[1] if account else None
+        self.account_customer.set(next((label for label, value in self.account_customers.items() if value == customer_id), "Brak powiązania"))
+
+    def save_account_customer(self):
+        account = self.accounts.get(self.account_choice.get())
+        if account is None or self.account_customer.get() not in self.account_customers:
+            self.account_notice.set("Wybierz konto i klienta.")
+            return
+        db = connect_db()
+        try:
+            db.execute("UPDATE users SET customer_id = ? WHERE id = ? AND role = 'client'", (self.account_customers[self.account_customer.get()], account[0]))
+            db.commit()
+        except sqlite3.Error:
+            self.account_notice.set("Nie udało się zapisać powiązania. Odśwież listy i spróbuj ponownie.")
+            return
+        finally:
+            db.close()
+        self.refresh_accounts()
+        self.account_notice.set("Powiązanie zostało zapisane.")
 
     def make_table(self, tab, columns, labels):
         table = ttk.Treeview(tab, columns=columns, show="headings", height=13)
@@ -366,6 +434,7 @@ class GymManager:
         if self.class_trainer.get() not in self.class_trainers:
             self.class_trainer.set("")
         self.customer_box["values"] = [f"{row[0]} - {row[1]}" for row in customers]
+        self.refresh_accounts()
 
     def add_customer(self):
         name = self.customer_name.get().strip()
@@ -559,11 +628,11 @@ class LoginScreen:
             selected = self.registering == register
             tk.Button(choices, text=text, command=lambda mode=register: self.show_login(mode), font=("Segoe UI", 10, "bold"), background="#2563eb" if selected else "#eff6ff", foreground="white" if selected else "#2563eb", activebackground="#1d4ed8", activeforeground="white", relief="flat", borderwidth=0, pady=10, cursor="hand2").grid(row=0, column=column, sticky="ew", padx=(0, 4) if column == 0 else (4, 0))
             choices.columnconfigure(column, weight=1, uniform="login_choices")
-        badge = "REJESTRACJA KONTA" if self.registering else "PANEL PRACOWNIKA"
+        badge = "REJESTRACJA KONTA" if self.registering else "LOGOWANIE"
         tk.Label(card, text=badge, font=("Segoe UI", 9, "bold"), foreground="#2563eb", background="white").pack(anchor="w", pady=(0, 12))
         title = ("Utwórz pierwsze konto" if self.first_account else "Utwórz konto") if self.registering else "Witaj ponownie"
         tk.Label(card, text=title, font=("Segoe UI", 23, "bold"), foreground="#172b4d", background="white").pack(anchor="w")
-        subtitle = "Ustal dane, których użyjesz do logowania." if self.registering else "Zaloguj się, aby zarządzać swoją siłownią."
+        subtitle = "Ustal dane, których użyjesz do logowania." if self.registering else "Zaloguj się, aby otworzyć swój panel."
         tk.Label(card, text=subtitle, font=("Segoe UI", 10), foreground="#64748b", background="white", wraplength=370, justify="left").pack(anchor="w", pady=(6, 16))
         self.login = tk.StringVar(master=self.root)
         self.password = tk.StringVar(master=self.root)
@@ -579,7 +648,7 @@ class LoginScreen:
         button.bind("<Leave>", lambda event: button.configure(background="#2563eb"))
         self.notice_label = tk.Label(card, textvariable=self.notice, foreground="#b91c1c", background="white", font=("Segoe UI", 10), wraplength=360, justify="left", anchor="w", height=2)
         self.notice_label.pack(fill="x", pady=(10, 0))
-        tk.Button(content, text="Wejdź jako administrator (bez logowania)", command=self.open_admin, font=("Segoe UI", 10, "bold"), background="#e2e8f0", foreground="#334155", activebackground="#cbd5e1", activeforeground="#172b4d", relief="flat", borderwidth=0, pady=12, cursor="hand2").pack(fill="x", pady=(16, 0))
+        tk.Label(content, text="Pierwsze konto jest kontem administratora.\nKolejne konta otrzymują dostęp do panelu klienta.", font=("Segoe UI", 9), background="#f1f5f9", foreground="#64748b", justify="center").pack(pady=(16, 0))
         login_entry.bind("<Return>", lambda event: self.submit())
         self.password_entry.bind("<Return>", lambda event: self.submit())
         login_entry.focus_set()
@@ -598,13 +667,19 @@ class LoginScreen:
         self.password_entry.configure(show="" if self.show_password.get() else "*")
 
     def open_main(self):
+        db = connect_db()
+        try:
+            user = db.execute("SELECT id, role FROM users WHERE login = ?", (self.login.get().strip(),)).fetchone()
+        finally:
+            db.close()
+        if user is None:
+            return
         self.password.set("")
         self.clear_window()
-        GymManager(self.root, self.show_login)
-
-    def open_admin(self):
-        self.open_main()
-        self.root.title("GymManager - administrator")
+        if user[1] == "admin":
+            GymManager(self.root, self.show_login)
+        else:
+            ClientPortal(self.root, user[0], connect_db, self.show_login)
 
     def submit(self):
         self.notice_label.configure(foreground="#b91c1c")
