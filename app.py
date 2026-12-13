@@ -161,12 +161,25 @@ def get_report_data():
 class GymManager:
     def __init__(self, root, on_logout):
         self.root = root
-        self.root.title("GymManager - system siłowni")
-        self.root.geometry("920x620")
-        self.root.minsize(860, 620)
-        ttk.Button(root, text="Wyloguj", command=on_logout).pack(anchor="e", padx=10, pady=(10, 0))
-        self.tabs = ttk.Notebook(root)
-        self.tabs.pack(fill="both", expand=True, padx=10, pady=10)
+        self.setup_style()
+        self.root.title("GymManager | Panel administracyjny")
+        self.root.geometry("1180x780")
+        self.root.minsize(1020, 700)
+        self.root.configure(background="#eaf0f6")
+        header = tk.Frame(root, background="#14243b", padx=24, pady=14)
+        header.pack(fill="x")
+        tk.Label(header, text="G", font=("Segoe UI", 17, "bold"), background="#2563eb", foreground="white", width=3, height=1).pack(side="left", padx=(0, 12))
+        brand = tk.Frame(header, background="#14243b")
+        brand.pack(side="left")
+        tk.Label(brand, text="GymManager", font=("Segoe UI", 17, "bold"), background="#14243b", foreground="white").pack(anchor="w")
+        tk.Label(brand, text="SYSTEM ZARZĄDZANIA SIŁOWNIĄ", font=("Segoe UI", 8, "bold"), background="#14243b", foreground="#a8b9ce").pack(anchor="w", pady=(2, 0))
+        tk.Label(header, text="PANEL ADMINISTRATORA", font=("Segoe UI", 9, "bold"), background="#1e3a5f", foreground="#dbeafe", padx=12, pady=8).pack(side="right", padx=(12, 0))
+        tk.Button(header, text="Wyloguj", command=on_logout, font=("Segoe UI", 10, "bold"), background="#263d5a", foreground="white", activebackground="#365171", activeforeground="white", relief="flat", borderwidth=0, padx=14, pady=8, cursor="hand2").pack(side="right")
+        self.tabs = ttk.Notebook(root, style="App.TNotebook")
+        self.tabs.pack(fill="both", expand=True, padx=20, pady=(14, 0))
+        footer = tk.Frame(root, background="#eaf0f6", padx=22, pady=8)
+        footer.pack(fill="x", side="bottom")
+        tk.Label(footer, text="GymManager  ·  Dane zapisywane lokalnie w bazie SQLite", font=("Segoe UI", 9), background="#eaf0f6", foreground="#64748b").pack(anchor="w")
         self.make_customers()
         self.make_memberships()
         self.make_trainers()
@@ -177,6 +190,22 @@ class GymManager:
         self.tabs.bind("<<NotebookTabChanged>>", self.on_tab_changed)
         self.refresh_all()
 
+    def setup_style(self):
+        style = ttk.Style(self.root)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure("App.TNotebook", background="#eaf0f6", borderwidth=0, tabmargins=(0, 0, 0, 0))
+        style.configure("App.TNotebook.Tab", font=("Segoe UI", 10, "bold"), padding=(15, 11), background="#e2e8f0", foreground="#475569", borderwidth=0)
+        style.map("App.TNotebook.Tab", background=[("selected", "#ffffff"), ("active", "#eff6ff")], foreground=[("selected", "#1d4ed8"), ("active", "#1e40af")])
+        style.configure("Schedule.Treeview", font=("Segoe UI", 10), rowheight=36, background="#ffffff", fieldbackground="#ffffff", foreground="#243247", borderwidth=0)
+        style.configure("Schedule.Treeview.Heading", font=("Segoe UI", 10, "bold"), padding=(9, 11), background="#f8fafc", foreground="#334155", relief="flat")
+        style.map("Schedule.Treeview", background=[("selected", "#dbeafe")], foreground=[("selected", "#153e75")])
+        style.configure("Schedule.TEntry", padding=7, fieldbackground="#ffffff")
+        style.configure("Schedule.TCombobox", padding=7, fieldbackground="#ffffff")
+        style.configure("Schedule.TButton", font=("Segoe UI", 10), padding=(13, 8))
+        style.configure("App.TButton", font=("Segoe UI", 10, "bold"), padding=(14, 9))
     def make_reports(self):
         self.report_tab = tk.Frame(self.tabs, background="#f1f5f9", padx=22, pady=18)
         self.tabs.add(self.report_tab, text="Raporty")
@@ -227,24 +256,30 @@ class GymManager:
         self.report_notice.set("")
 
     def make_accounts(self):
-        tab = ttk.Frame(self.tabs, padding=22)
+        tab = tk.Frame(self.tabs, background="#f1f5f9", padx=22, pady=18)
         self.tabs.add(tab, text="Konta klientów")
-        ttk.Label(tab, text="Powiązanie konta z klientem", font=("Segoe UI", 20, "bold")).pack(anchor="w")
-        ttk.Label(tab, text="Przypisz konto, aby klient widział wyłącznie swój karnet i swoje zapisy.", wraplength=700).pack(anchor="w", pady=(8, 24))
+        tk.Label(tab, text="Konta klientów", font=("Segoe UI", 22, "bold"), foreground="#172b4d", background="#f1f5f9").pack(anchor="w")
+        tk.Label(tab, text="Połącz konto logowania z danymi klienta.", font=("Segoe UI", 10), foreground="#64748b", background="#f1f5f9").pack(anchor="w", pady=(3, 16))
+        card = tk.Frame(tab, background="white", padx=18, pady=16, highlightbackground="#dce3ed", highlightthickness=1)
+        card.pack(fill="x")
+        tk.Label(card, text="Powiązanie konta", font=("Segoe UI", 12, "bold"), foreground="#172b4d", background="white").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 12))
         self.account_choice = tk.StringVar(master=self.root)
         self.account_customer = tk.StringVar(master=self.root)
         self.account_notice = tk.StringVar(master=self.root)
-        ttk.Label(tab, text="Konto klienta").pack(anchor="w")
-        self.account_box = ttk.Combobox(tab, textvariable=self.account_choice, state="readonly", width=55)
-        self.account_box.pack(anchor="w", pady=(6, 16))
+        tk.Label(card, text="Konto klienta", font=("Segoe UI", 10), foreground="#475569", background="white").grid(row=1, column=0, sticky="w", padx=(0, 12), pady=(0, 5))
+        tk.Label(card, text="Dane klienta", font=("Segoe UI", 10), foreground="#475569", background="white").grid(row=1, column=1, sticky="w", pady=(0, 5))
+        self.account_box = ttk.Combobox(card, textvariable=self.account_choice, state="readonly", style="Schedule.TCombobox")
+        self.account_box.grid(row=2, column=0, sticky="ew", padx=(0, 12), pady=(0, 12))
         self.account_box.bind("<<ComboboxSelected>>", self.select_account)
-        ttk.Label(tab, text="Klient").pack(anchor="w")
-        self.account_customer_box = ttk.Combobox(tab, textvariable=self.account_customer, state="readonly", width=55)
-        self.account_customer_box.pack(anchor="w", pady=(6, 16))
-        ttk.Button(tab, text="Zapisz powiązanie", command=self.save_account_customer).pack(anchor="w")
-        ttk.Button(tab, text="Odśwież konta", command=self.refresh_accounts).pack(anchor="w", pady=(12, 0))
-        ttk.Label(tab, textvariable=self.account_notice, wraplength=700).pack(anchor="w", pady=16)
-
+        self.account_customer_box = ttk.Combobox(card, textvariable=self.account_customer, state="readonly", style="Schedule.TCombobox")
+        self.account_customer_box.grid(row=2, column=1, sticky="ew", pady=(0, 12))
+        card.columnconfigure(0, weight=1, uniform="account")
+        card.columnconfigure(1, weight=1, uniform="account")
+        actions = tk.Frame(card, background="white")
+        actions.grid(row=3, column=0, columnspan=2, sticky="ew")
+        tk.Button(actions, text="Zapisz powiązanie", command=self.save_account_customer, font=("Segoe UI", 10, "bold"), background="#2563eb", foreground="white", activebackground="#1d4ed8", activeforeground="white", relief="flat", borderwidth=0, padx=15, pady=8, cursor="hand2").pack(side="left")
+        ttk.Button(actions, text="Odśwież konta", command=self.refresh_accounts, style="Schedule.TButton").pack(side="left", padx=8)
+        tk.Label(tab, textvariable=self.account_notice, wraplength=760, font=("Segoe UI", 10), foreground="#15803d", background="#f1f5f9").pack(anchor="w", pady=(12, 0))
     def refresh_accounts(self):
         db = connect_db()
         try:
@@ -882,6 +917,12 @@ class LoginScreen:
             selected = self.registering == register
             tk.Button(choices, text=text, command=lambda mode=register: self.show_login(mode), font=("Segoe UI", 10, "bold"), background="#2563eb" if selected else "#eff6ff", foreground="white" if selected else "#2563eb", activebackground="#1d4ed8", activeforeground="white", relief="flat", borderwidth=0, pady=10, cursor="hand2").grid(row=0, column=column, sticky="ew", padx=(0, 4) if column == 0 else (4, 0))
             choices.columnconfigure(column, weight=1, uniform="login_choices")
+        if not self.registering:
+            self.login_role = tk.StringVar(master=self.root, value=getattr(self, "selected_login_role", "admin"))
+            role_choices = tk.Frame(card, background="white")
+            role_choices.pack(fill="x", pady=(0, 16))
+            for role, label in (("admin", "Administrator"), ("client", "Użytkownik")):
+                tk.Radiobutton(role_choices, text=label, value=role, variable=self.login_role, command=lambda value=role: setattr(self, "selected_login_role", value), font=("Segoe UI", 10, "bold"), background="white", foreground="#2563eb", activebackground="white", selectcolor="white", padx=12, pady=8, cursor="hand2").pack(side="left", padx=(0, 8))
         badge = "REJESTRACJA KONTA" if self.registering else "LOGOWANIE"
         tk.Label(card, text=badge, font=("Segoe UI", 9, "bold"), foreground="#2563eb", background="white").pack(anchor="w", pady=(0, 12))
         title = ("Utwórz pierwsze konto" if self.first_account else "Utwórz konto") if self.registering else "Witaj ponownie"
@@ -954,6 +995,15 @@ class LoginScreen:
                 self.password.set("")
                 self.notice.set("Nieprawidłowy login lub hasło.")
                 return
+            db = connect_db()
+            try:
+                account = db.execute("SELECT role FROM users WHERE login = ?", (login,)).fetchone()
+            finally:
+                db.close()
+            if account is None or account[0] != self.login_role.get():
+                self.password.set("")
+                self.notice.set("To konto ma inną rolę. Wybierz właściwy typ konta.")
+                return
         except ValueError as error:
             self.notice.set(str(error))
             return
@@ -972,5 +1022,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
