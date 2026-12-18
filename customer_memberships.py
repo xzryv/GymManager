@@ -1,4 +1,5 @@
 import sqlite3
+from services import validate_contact
 from datetime import date
 from pathlib import Path
 
@@ -19,11 +20,7 @@ def get_customers():
 
 
 def add_customer(name, email, phone):
-    name = name.strip()
-    email = email.strip()
-    phone = phone.strip()
-    if not name or "@" not in email:
-        raise ValueError("Podaj imię, nazwisko i poprawny e-mail.")
+    name, email, phone = validate_contact(name, email, phone)
     db = connect_db()
     db.execute("INSERT INTO customers (name, email, phone) VALUES (?, ?, ?)", (name, email, phone))
     db.commit()
@@ -31,11 +28,7 @@ def add_customer(name, email, phone):
 
 
 def edit_customer(customer_id, name, email, phone):
-    name = name.strip()
-    email = email.strip()
-    phone = phone.strip()
-    if not name or "@" not in email:
-        raise ValueError("Podaj imię, nazwisko i poprawny e-mail.")
+    name, email, phone = validate_contact(name, email, phone)
     db = connect_db()
     db.execute("UPDATE customers SET name = ?, email = ?, phone = ? WHERE id = ?", (name, email, phone, customer_id))
     db.commit()
