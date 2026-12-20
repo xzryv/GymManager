@@ -42,14 +42,7 @@ class AdminView:
         self.make_bookings()
         self.make_accounts()
         self.make_reports()
-        self.add_management_actions()
         self.tabs.bind("<<NotebookTabChanged>>", self.on_tab_changed)
-
-    def add_management_actions(self):
-        for table, kind in ((self.trainer_table, "trener"), (self.class_table, "zajęcia"), (self.membership_table, "karnet"), (self.booking_table, "zapis")):
-            parent = table.master.master
-            ttk.Button(parent, text=f"Usuń: {kind}", command=lambda t=table, k=kind: self.remove_selected(t, k), style="Schedule.TButton").pack(anchor="w", pady=6)
-        ttk.Button(self.account_box.master, text="Usuń wybrane konto", command=self.delete_account, style="Schedule.TButton").grid(row=4, column=0, sticky="w", pady=(8, 0))
 
     def make_reports(self):
         self.report_tab = tk.Frame(self.tabs, background=BACKGROUND, padx=22, pady=18)
@@ -105,12 +98,13 @@ class AdminView:
         actions.grid(row=3, column=0, columnspan=2, sticky="ew")
         tk.Button(actions, text="Zapisz powiązanie", command=self.save_account_customer, font=(FONT, 10, "bold"), background=ACCENT, foreground="white", activebackground=ACCENT_HOVER, activeforeground="white", relief="flat", borderwidth=0, padx=15, pady=8, cursor="hand2").pack(side="left")
         ttk.Button(actions, text="Odśwież konta", command=self.refresh_accounts, style="Schedule.TButton").pack(side="left", padx=8)
+        ttk.Button(actions, text="Usuń wybrane konto", command=self.delete_account, style="Schedule.TButton").pack(side="right")
         tk.Label(tab, textvariable=self.account_notice, wraplength=760, font=(FONT, 10), foreground=SUCCESS, background=BACKGROUND).pack(anchor="w", pady=(12, 0))
 
     def make_styled_table(self, parent, columns, labels, widths):
         frame = tk.Frame(parent, background="white", highlightbackground=BORDER, highlightthickness=1)
         frame.pack(fill="both", expand=True)
-        table = ttk.Treeview(frame, columns=columns, show="headings", height=7, style="Schedule.Treeview")
+        table = ttk.Treeview(frame, columns=columns, show="headings", height=2, selectmode="browse", style="Schedule.Treeview")
         for column, label, width in zip(columns, labels, widths):
             table.heading(column, text=label)
             table.column(column, width=width, minwidth=width, anchor="w" if column not in ("id", "status") else "center", stretch=column not in ("id", "status"))
@@ -199,6 +193,8 @@ class AdminView:
         self.membership_count = tk.StringVar(value="Liczba karnetów: 0")
         tk.Label(list_header, textvariable=self.membership_count, font=(FONT, 10), foreground=MUTED, background=BACKGROUND).pack(side="left", padx=12)
         ttk.Button(list_header, text="Odśwież", command=self.refresh_all, style="Schedule.TButton").pack(side="right")
+        ttk.Button(list_header, text="Usuń karnet", style="Schedule.TButton",
+                   command=lambda: self.remove_selected(self.membership_table, "karnet")).pack(side="right", padx=8)
         self.membership_table = self.make_styled_table(tab, ("id", "customer", "plan", "start", "end", "status"), ("ID", "Klient", "Rodzaj", "Od", "Do", "Status"), (45, 190, 125, 105, 105, 115))
         self.membership_table.tag_configure("Aktywny", foreground=SUCCESS, background=SUCCESS_PALE)
         self.membership_table.tag_configure("Wygasły", foreground=ERROR, background=ERROR_PALE)
@@ -242,8 +238,10 @@ class AdminView:
         self.trainer_count = tk.StringVar()
         tk.Label(header, textvariable=self.trainer_count, font=(FONT, 12, "bold"), foreground=TEXT, background=BACKGROUND).pack(side="left")
         ttk.Button(header, text="Odśwież", command=self.refresh_all, style="Schedule.TButton").pack(side="right")
+        ttk.Button(header, text="Usuń trenera", style="Schedule.TButton",
+                   command=lambda: self.remove_selected(self.trainer_table, "trener")).pack(side="right", padx=8)
         self.trainer_table = self.make_styled_table(tab, ("id", "name", "specialty"), ("ID", "Imię i nazwisko", "Specjalizacja"), (55, 300, 300))
-        self.trainer_table.configure(height=3, selectmode="browse")
+        self.trainer_table.configure(height=2, selectmode="browse")
         self.trainer_table.bind("<<TreeviewSelect>>", self.select_trainer)
         tk.Label(tab, text="Wybierz trenera w tabeli, aby edytować jego dane lub przypisać go do zajęć.", font=(FONT, 9), foreground=MUTED, background=BACKGROUND).pack(anchor="w", pady=(6, 0))
 
@@ -293,7 +291,9 @@ class AdminView:
         table_frame = tk.Frame(tab, background="white")
         table_frame.pack(fill="both", expand=True)
         columns = ("id", "name", "trainer", "date", "time", "capacity", "booked")
-        self.class_table = ttk.Treeview(table_frame, columns=columns, show="headings", height=5, style="Schedule.Treeview")
+        ttk.Button(list_header, text="Usuń zajęcia", style="Schedule.TButton",
+                   command=lambda: self.remove_selected(self.class_table, "zajęcia")).pack(side="right", padx=8)
+        self.class_table = ttk.Treeview(table_frame, columns=columns, show="headings", height=2, selectmode="browse", style="Schedule.Treeview")
         for column, label, width in zip(columns, ("ID", "Zajęcia", "Trener", "Data", "Godzina", "Limit", "Zapisy"), (42, 180, 160, 110, 80, 65, 65)):
             self.class_table.heading(column, text=label)
             self.class_table.column(column, width=width, minwidth=width, stretch=column in ("name", "trainer"), anchor="w" if column in ("name", "trainer") else "center")
@@ -338,6 +338,8 @@ class AdminView:
         self.participant_class_box.pack(side="left", fill="x", expand=True)
         self.participant_class_box.bind("<<ComboboxSelected>>", self.refresh_participants)
         ttk.Button(filters, text="Odśwież", command=self.refresh_all, style="Schedule.TButton").pack(side="right", padx=(12, 0))
+        ttk.Button(filters, text="Usuń zapis", style="Schedule.TButton",
+                   command=lambda: self.remove_selected(self.booking_table, "zapis")).pack(side="right", padx=8)
         self.booking_table = self.make_styled_table(tab, ("id", "customer", "class", "date", "time"), ("ID zapisu", "Klient", "Zajęcia", "Data", "Godzina"), (70, 200, 190, 110, 85))
         self.participant_count = tk.StringVar()
         tk.Label(tab, textvariable=self.participant_count, font=(FONT, 9), foreground=MUTED, background=BACKGROUND).pack(anchor="w", pady=(8, 0))

@@ -20,8 +20,8 @@ class ClientPortal(ClientView):
         except (ValueError, sqlite3.Error) as error:
             self.booking_notice.set(str(error) if isinstance(error, ValueError) else "Nie udało się wykonać zapisu.")
             return
-        self.booking_notice.set("Zapisano na zajęcia.")
         self.refresh()
+        self.booking_notice.set("Zapisano na zajęcia.")
 
     def cancel_booking(self):
         selected = self.booking_table.selection()
@@ -34,8 +34,8 @@ class ClientPortal(ClientView):
         except (ValueError, sqlite3.Error) as error:
             self.booking_notice.set(str(error) if isinstance(error, ValueError) else "Nie udało się anulować zapisu.")
             return
-        self.booking_notice.set("Zapis został anulowany.")
         self.refresh()
+        self.booking_notice.set("Zapis został anulowany.")
 
     def refresh(self):
         for table in (self.membership_table, self.booking_table, self.available_table):

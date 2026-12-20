@@ -24,6 +24,7 @@ from services import (
     reserve_customer_class,
     store_class,
     store_trainer,
+    validate_name,
 )
 from ui_style import ERROR, SUCCESS
 
@@ -295,10 +296,14 @@ class GymManager(AdminView):
         start = self.membership_start.get().strip()
         end = self.membership_end.get().strip()
         try:
+            if not customer.isdigit():
+                raise ValueError("Wybierz klienta.")
             add_membership(int(customer), self.membership_plan.get(), start, end)
             self.refresh_all()
             self.membership_notice.set("Karnet został dodany.")
-        except (ValueError, sqlite3.IntegrityError):
+        except ValueError as error:
+            messagebox.showerror("Błąd", str(error))
+        except sqlite3.IntegrityError:
             messagebox.showerror("Błąd", "Sprawdź klienta i daty karnetu.")
 
     def add_trainer(self):
@@ -418,10 +423,8 @@ class LoginScreen(LoginView):
             return
         try:
             if self.registering:
-                if len(self.full_name.get().split()) < 2:
-                    self.notice.set("Podaj imię i nazwisko.")
-                    return
-                create_account(login, password, name=self.full_name.get().strip())
+                name = validate_name(self.full_name.get())
+                self.selected_login_role = create_account(login, password, name=name)
                 self.show_login(False)
                 self.login.set(login)
                 self.notice_label.configure(foreground=SUCCESS)

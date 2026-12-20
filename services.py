@@ -6,13 +6,27 @@ import sqlite3
 from datetime import date, datetime, time
 
 
-def validate_contact(name, email, phone):
-    name, email, phone = name.strip(), email.strip(), phone.strip()
-    if len(name.split()) < 2:
+def validate_name(name):
+    parts = name.split()
+    if len(parts) < 2:
         raise ValueError("Podaj imię i nazwisko.")
-    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+    for part in parts:
+        if not all(word.isalpha() for word in re.split("[-'’]", part)):
+            raise ValueError("Imię i nazwisko mogą zawierać litery, łącznik i apostrof.")
+    return " ".join(parts)
+
+
+def validate_contact(name, email, phone):
+    name = validate_name(name)
+    email = email.strip()
+    phone = phone.strip()
+    local, _, domain = email.partition("@")
+    label = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+    valid_domain = re.fullmatch(rf"(?:{label}\.)+[a-zA-Z]{{2,63}}", domain)
+    valid_local = re.fullmatch(r"[a-zA-Z0-9_+%'-]+(?:\.[a-zA-Z0-9_+%'-]+)*", local)
+    if not valid_local or not valid_domain or len(local) > 64 or len(email) > 254:
         raise ValueError("Podaj poprawny adres e-mail.")
-    if phone and not re.fullmatch(r"\+?[0-9][0-9 -]*", phone):
+    if phone and not re.fullmatch(r"\+?[0-9]+(?:[ -][0-9]+)*", phone):
         raise ValueError("Podaj poprawny numer telefonu.")
     if phone and not 9 <= len(re.sub(r"\D", "", phone)) <= 15:
         raise ValueError("Telefon powinien mieć od 9 do 15 cyfr.")
@@ -138,6 +152,7 @@ def cancel_client_booking(connect_db, user_id, booking_id):
 
 
 def store_trainer(connect_db, trainer_id, name, specialty):
+    name = validate_name(name)
     db = connect_db()
     try:
         if trainer_id is None:
@@ -182,7 +197,7 @@ def store_class(connect_db, name, class_date, class_time, capacity_value, traine
         raise ValueError("Podaj poprawną godzinę w formacie GG:MM (00:00–23:59).")
     try:
         capacity = int(capacity_value)
-        if capacity < 1:
+        if not 1 <= capacity <= 9223372036854775807:
             raise ValueError
     except ValueError:
         raise ValueError("Limit miejsc musi być liczbą całkowitą większą od zera.")
@@ -347,6 +362,7 @@ def register_account(connect_db, login, password, first_only=False, name=''):
         role = "client" if db.execute("SELECT 1 FROM users LIMIT 1").fetchone() else "admin"
         db.execute("INSERT INTO users (login, password_salt, password_hash, role, display_name) VALUES (?, ?, ?, ?, ?)", (login, salt, password_hash, role, name))
         db.commit()
+        return role
     except sqlite3.IntegrityError:
         raise ValueError("Ten login jest już zajęty. Wybierz inny.") from None
     finally:

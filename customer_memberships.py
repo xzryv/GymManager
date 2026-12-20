@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from services import validate_contact
 from datetime import date
 from pathlib import Path
@@ -21,18 +22,14 @@ def get_customers():
 
 def add_customer(name, email, phone):
     name, email, phone = validate_contact(name, email, phone)
-    db = connect_db()
-    db.execute("INSERT INTO customers (name, email, phone) VALUES (?, ?, ?)", (name, email, phone))
-    db.commit()
-    db.close()
+    with closing(connect_db()) as db, db:
+        db.execute("INSERT INTO customers (name, email, phone) VALUES (?, ?, ?)", (name, email, phone))
 
 
 def edit_customer(customer_id, name, email, phone):
     name, email, phone = validate_contact(name, email, phone)
-    db = connect_db()
-    db.execute("UPDATE customers SET name = ?, email = ?, phone = ? WHERE id = ?", (name, email, phone, customer_id))
-    db.commit()
-    db.close()
+    with closing(connect_db()) as db, db:
+        db.execute("UPDATE customers SET name = ?, email = ?, phone = ? WHERE id = ?", (name, email, phone, customer_id))
 
 
 def delete_customer(customer_id):
