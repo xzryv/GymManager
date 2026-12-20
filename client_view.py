@@ -43,6 +43,10 @@ class ClientView:
         schedule = tk.Frame(tabs, background=BACKGROUND, pady=8)
         tabs.add(mine, text="Moje karnety i zapisy")
         tabs.add(schedule, text="Dostępne zajęcia")
+        self.available_notice = tk.StringVar(master=root)
+        tk.Label(schedule, textvariable=self.available_notice, background=BACKGROUND,
+                 foreground=BODY, font=(FONT, 10)).pack(anchor="w", pady=(0, 6))
+        tabs.bind("<<NotebookTabChanged>>", lambda event: self.refresh())
         self.membership_table = self.make_table(mine, "Moje karnety", ("plan", "start", "end", "status"), ("Rodzaj", "Ważny od", "Data wygaśnięcia", "Status"))
         tk.Label(mine, textvariable=self.membership_notice, background=BACKGROUND, foreground=MUTED, font=(FONT, 9)).pack(anchor="w", pady=(2, 10))
         self.booking_table = self.make_table(mine, "Moje zapisy na zajęcia", ("booking_id", "name", "trainer", "date", "time"), ("ID", "Zajęcia", "Trener", "Data", "Godzina"))
@@ -56,7 +60,9 @@ class ClientView:
         self.available_table = self.make_table(schedule, "Dostępne zajęcia", ("class_id", "name", "trainer", "date", "time", "places"), ("ID", "Zajęcia", "Trener", "Data", "Godzina", "Wolne miejsca"))
         self.available_table.column("class_id", width=0, minwidth=0, stretch=False)
         self.available_table.configure(displaycolumns=("name", "trainer", "date", "time", "places"))
-        ttk.Button(schedule, text="Zapisz się na wybrane zajęcia", command=self.book_class, style="Portal.TButton").pack(anchor="w", pady=(6, 0))
+        self.book_button = ttk.Button(schedule, text="Zapisz się na wybrane zajęcia",
+                                      command=self.book_class, style="Portal.TButton")
+        self.book_button.pack(anchor="w", pady=(6, 0))
 
 
     def make_table(self, parent, title, columns, labels):

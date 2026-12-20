@@ -108,6 +108,10 @@ class GymManager(AdminView):
     def on_tab_changed(self, event):
         if self.tabs.select() == str(self.report_tab):
             self.refresh_reports()
+        elif self.tabs.select() == str(self.booking_tab):
+            _, classes = get_schedule(connect_db)
+            self.refresh_booking_choices(get_customers(), classes)
+            self.refresh_participants()
 
     def refresh_reports(self):
         try:
@@ -181,13 +185,18 @@ class GymManager(AdminView):
         now = datetime.now().strftime("%Y-%m-%d %H:%M")
         self.booking_classes = {f"{row[0]} - {row[1]} | {row[3]} {row[4]} | wolne: {row[5] - row[6]}/{row[5]}": row[0] for row in classes if row[6] < row[5] and f"{row[3]} {row[4]}" > now}
         self.booking_class_box["values"] = list(self.booking_classes)
-        self.booking_class.set(next((label for label, class_id in self.booking_classes.items() if class_id == selected_class), ""))
+        previous = next((label for label, class_id in self.booking_classes.items() if class_id == selected_class), "")
+        self.booking_class.set(previous or next(iter(self.booking_classes), ""))
         self.participant_classes = {f"{row[0]} - {row[1]} | {row[3]} {row[4]}": row[0] for row in classes}
         self.participant_class_box["values"] = ["Wszystkie zajęcia", *self.participant_classes]
         if self.participant_class.get() not in self.participant_classes:
             self.participant_class.set("Wszystkie zajęcia")
-        if not self.booking_classes:
-            self.booking_notice.set("Brak nadchodzących zajęć z wolnymi miejscami.")
+        if self.booking_classes:
+            self.booking_notice.set("")
+        elif any(f"{row[3]} {row[4]}" > now for row in classes):
+            self.booking_notice.set("Wszystkie miejsca na nadchodzące zajęcia są zajęte.")
+        else:
+            self.booking_notice.set("Brak przyszłych terminów. Dodaj zajęcia z późniejszą datą lub godziną.")
 
     def refresh_participants(self, event=None):
         class_id = self.participant_classes.get(self.participant_class.get())

@@ -195,6 +195,8 @@ def store_class(connect_db, name, class_date, class_time, capacity_value, traine
             raise ValueError
     except ValueError:
         raise ValueError("Podaj poprawną godzinę w formacie GG:MM (00:00–23:59).")
+    if datetime.combine(parsed_date, parsed_time) <= datetime.now():
+        raise ValueError("Ten termin już minął. Wybierz przyszłą datę i godzinę.")
     try:
         capacity = int(capacity_value)
         if not 1 <= capacity <= 9223372036854775807:

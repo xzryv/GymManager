@@ -41,6 +41,8 @@ class ClientPortal(ClientView):
         for table in (self.membership_table, self.booking_table, self.available_table):
             for item in table.get_children():
                 table.delete(item)
+        self.book_button.configure(state="disabled")
+        self.available_notice.set("")
         self.greeting.set("Twój panel")
         self.notice.set("")
         self.membership_notice.set("")
@@ -51,16 +53,22 @@ class ClientPortal(ClientView):
         except sqlite3.Error:
             self.notice.set("Nie udało się odczytać danych. Spróbuj ponownie przyciskiem Odśwież.")
             return
+        for row in available:
+            self.available_table.insert("", "end", values=row)
+        if available:
+            self.available_notice.set(f"Terminy z wolnymi miejscami: {len(available)}")
+        else:
+            self.available_notice.set("Brak nadchodzących zajęć z wolnymi miejscami.")
         if name is None:
             self.notice.set("Twoje konto nie jest powiązane z klientem. Poproś administratora o przypisanie konta.")
             return
+        if available:
+            self.book_button.configure(state="normal")
         self.greeting.set(f"Witaj, {name}")
         self.notice.set("Sprawdź karnety, zapisy i wolne miejsca na zajęciach.")
         for row in memberships:
             self.membership_table.insert("", "end", values=row)
         for row in bookings:
             self.booking_table.insert("", "end", values=row)
-        for row in available:
-            self.available_table.insert("", "end", values=row)
         self.membership_notice.set("Karnet jest aktywny również w dniu wygaśnięcia." if memberships else "Nie masz jeszcze przypisanego karnetu.")
         self.booking_notice.set(f"Liczba zapisów: {len(bookings)}" if bookings else "Nie masz jeszcze zapisów na zajęcia.")

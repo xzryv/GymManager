@@ -1,4 +1,5 @@
 import tkinter as tk
+from datetime import datetime, timedelta
 from tkinter import ttk
 
 from account_view import profile_dialog
@@ -259,7 +260,11 @@ class AdminView:
         form.pack(fill="x")
         self.class_name = tk.StringVar()
         self.class_trainer = tk.StringVar()
-        self.class_date = tk.StringVar()
+        now = datetime.now()
+        day = now.date()
+        if now.hour >= 9:
+            day += timedelta(days=1)
+        self.class_date = tk.StringVar(value=day.isoformat())
         self.class_time = tk.StringVar()
         self.class_capacity = tk.StringVar(value="10")
         fields = [("Nazwa zajęć", self.class_name, 0, 0, 3), ("Trener", self.class_trainer, 0, 3, 3), ("Data", self.class_date, 2, 0, 2), ("Godzina", self.class_time, 2, 2, 2), ("Limit miejsc", self.class_capacity, 2, 4, 2)]
@@ -311,6 +316,7 @@ class AdminView:
 
     def make_bookings(self):
         tab = tk.Frame(self.tabs, background=BACKGROUND, padx=22, pady=18)
+        self.booking_tab = tab
         self.tabs.add(tab, text="Zapisy")
         tk.Label(tab, text="Zapisy na zajęcia", font=(FONT, 22, "bold"), foreground=TEXT, background=BACKGROUND).pack(anchor="w")
         tk.Label(tab, text="Zarezerwuj miejsce i sprawdź uczestników wybranego treningu.", font=(FONT, 10), foreground=MUTED, background=BACKGROUND).pack(anchor="w", pady=(3, 16))
